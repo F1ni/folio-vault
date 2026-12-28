@@ -14,7 +14,10 @@ def main():
         return 1
     parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     parser.add_argument("--data-dir", help="Runtime directory outside this checkout.")
+    parser.add_argument("--no-browser", action="store_true")
     options, dashboard_args = parser.parse_known_args()
+    if not options.no_browser:
+        dashboard_args.insert(0, "--open-browser")
 
     project = Path(__file__).resolve().parent
     environment = project / ".venv"

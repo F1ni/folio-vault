@@ -23,12 +23,12 @@ from .risk import risk_summary
 from .store import ReconciliationFailed, backup, ingest, status
 
 
-def serve_dashboard(uvicorn, app, refresh, port, *, start_refresh=False, browser_path=None):
+def serve_dashboard(uvicorn, app, refresh, port, *, browser_path=None):
     class DashboardServer(uvicorn.Server):
         async def startup(self, sockets=None):
             await super().startup(sockets=sockets)
             if self.started and not self.should_exit:
-                if start_refresh:
+                if refresh is not None:
                     refresh.launch()
                 if browser_path is not None:
                     url = f"http://127.0.0.1:{port}{browser_path}"
@@ -107,7 +107,9 @@ def main():
     dashboard_command.add_argument("--credentials", type=Path,
                                    help="Override the saved broker .env path for this dashboard session.")
     dashboard_command.add_argument("--demo", action="store_true", help="Open the dashboard with fictional data.")
-    dashboard_command.add_argument("--no-browser", action="store_true", help="Run without opening a browser tab.")
+    browser_options = dashboard_command.add_mutually_exclusive_group()
+    browser_options.add_argument("--open-browser", action="store_true", help="Open the dashboard in your browser.")
+    browser_options.add_argument("--no-browser", action="store_true", help="Run without opening a browser tab.")
     dashboard_command.add_argument("--startup-refresh", action="store_true",
                                    help="Refresh connected accounts when the dashboard opens.")
     ecb_command = commands.add_parser("ecb-rate", help="Calculate a dated FX rate from an official ECB CSV export.")
@@ -138,14 +140,14 @@ def main():
                 if not path.exists() and sync_demo(path, history=True)["status"] not in {"imported", "unchanged"}:
                     raise ValueError("Could not load the sample portfolios.")
                 return serve_dashboard(uvicorn, create_app(path), None, args.port,
-                                       browser_path=None if args.no_browser else "/")
+                                       browser_path="/" if args.open_browser else None)
             if args.no_refresh and args.startup_refresh:
                 raise ValueError("Choose either --no-refresh or --startup-refresh.")
             path = private_database_path(args.data_dir)
             refresh = DashboardRefresh(LiveStore(path), credentials=args.credentials, enabled=not args.no_refresh)
             app = create_private_app(path, refresh=refresh)
-            return serve_dashboard(uvicorn, app, refresh, args.port, start_refresh=args.startup_refresh,
-                                   browser_path=None if args.no_browser else "/settings")
+            return serve_dashboard(uvicorn, app, refresh, args.port,
+                                   browser_path="/settings" if args.open_browser else None)
         if args.command == "ecb-rate":
             from .ecb import read_reference_rates, reference_rate
 

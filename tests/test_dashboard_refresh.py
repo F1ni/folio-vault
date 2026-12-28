@@ -5,9 +5,10 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from unittest import IsolatedAsyncioTestCase
-from unittest.mock import Mock, patch
+from unittest import IsolatedAsyncioTestCase, TestCase
+from unittest.mock import AsyncMock, Mock, patch
 
+from investing_os.__main__ import serve_dashboard
 from investing_os.dashboard_refresh import DashboardRefresh
 from investing_os.live_store import AccountStoreError, LiveStore, utc_now
 from investing_os.paths import CHECKOUT, remember_credential_path
@@ -15,6 +16,29 @@ from investing_os.paths import CHECKOUT, remember_credential_path
 
 UPDATED = b'{"status":"ready","operation":"refresh","counts":{"updated":1}}'
 CREATE_SUBPROCESS = asyncio.create_subprocess_exec
+
+
+class DashboardStartupTests(TestCase):
+    def test_tracker_launches_refresh_after_server_starts(self):
+        class LocalServer:
+            def __init__(self, config):
+                self.started = False
+                self.should_exit = False
+
+            async def startup(self, sockets=None):
+                self.started = True
+
+            async def serve(self, sockets=None):
+                await self.startup(sockets=sockets)
+
+            def run(self):
+                asyncio.run(self.serve())
+
+        uvicorn = Mock(Server=LocalServer)
+        refresh = Mock(close=AsyncMock())
+        self.assertEqual(serve_dashboard(uvicorn, Mock(), refresh, 8765), 0)
+        refresh.launch.assert_called_once_with()
+        refresh.close.assert_awaited_once_with()
 
 
 class BrokerProcess:

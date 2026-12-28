@@ -11,7 +11,7 @@ Follow the [installation instructions](../README.md) and open **Account settings
 
 ## Refresh and maintain
 
-- **Refresh** updates one portfolio. **Refresh all** updates the active portfolios. The last accepted snapshot stays visible when a refresh fails. Use `--startup-refresh` to refresh activated portfolios when the app starts. Use `--no-refresh` to browse saved data without broker contact.
+- **Refresh** updates one portfolio. **Refresh all** updates the active portfolios. The last accepted snapshot stays visible when a refresh fails. The app attempts one refresh of active portfolios on launch. Use `--no-refresh` to browse saved data without broker contact.
 - For HTTP 401 or 403, check the key scopes, eligible account, any configured IP restrictions, and account access with Trading 212. For rate limits, wait before retrying. History uses bounded pagination and can take time. Report the sanitised category and HTTP status with any bug report.
 - **Disconnect** stops future refreshes and retains saved history. Use the interactive terminal commands below to rotate credentials, reconnect the original account, or delete a portfolio. Revoke exposed keys in Trading 212 immediately.
 

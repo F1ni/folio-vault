@@ -17,11 +17,17 @@ To try fictional data first, double-click **Start Demo.cmd** or run `python3 sta
 2. In Trading 212, open **Settings → API → Generate API key**. Select only account, portfolio, and history read permissions. Leave every write permission disabled.
 3. In the local dashboard, open **Account settings → Add a portfolio**. Enter a label, the numeric Trading 212 account number, and the new key and secret. Confirm ownership, permission, and read-only access. **Connect portfolio** attempts the first refresh and checks the broker account number before retrieving portfolio history.
 
-Later, use **Refresh** or **Refresh all**. Use `--startup-refresh` to request a refresh on launch for activated accounts. See the [local setup guide](docs/LIVE_SETUP.md) for troubleshooting, rotation, and backups. This project is independent of Trading 212. Its API terms limit use and may require prior written consent. [API terms](https://www.trading212.com/legal-documentation/API-Terms_EN.pdf) · [Read-only key guidance](https://helpcentre.trading212.com/hc/en-us/articles/14584770928157-Trading-212-API-key)
+On launch, Folio Vault attempts one refresh of previously activated portfolios. Use **Refresh** or **Refresh all** for later updates, and use `--no-refresh` to browse saved data without broker contact. Folio Vault is an independent project. Trading 212 has not endorsed it and is not affiliated with it. Trading 212's terms limit API use and require prior written consent for applications intended for other end users. [Local setup guide](docs/LIVE_SETUP.md) · [API terms](https://www.trading212.com/legal-documentation/API-Terms_EN.pdf) · [Read-only key guidance](https://helpcentre.trading212.com/hc/en-us/articles/14584770928157-Trading-212-API-key)
 
 ## Local data
 
 The dashboard listens only on `127.0.0.1`. The SQLite stores and broker credential file live outside the checkout in your user data directory. The broker runner sends credentials directly to Trading 212 over HTTPS and retrieves supported read data. Optional market-data requests are off by default. See the [data policy](docs/DATA_POLICY.md) for storage locations and access details.
+
+## Limitations
+
+- Trading 212 is read-only in Folio Vault. You can view supported data from your own eligible account. Place and manage orders in Trading 212.
+- Historical coverage depends on the API and on saved snapshots. Market observations can be delayed or incomplete. The dashboard labels unavailable or estimated metrics.
+- The dashboard is designed for a single user on a trusted computer. The credential file is plaintext with local filesystem protections. Use the dashboard for tracking and research. It does not provide investment advice.
 
 ## Development
 
