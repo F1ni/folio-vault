@@ -9,6 +9,8 @@ Folio Vault is Investing OS's free, MIT-licensed portfolio dashboard. Run it on 
 3. On Windows, double-click **Start Tracker.cmd**. On macOS or Linux, open a terminal in the extracted folder and run `python3 start.py`. On Linux, install your distribution's Python `venv` package if needed.
 4. The first run downloads dependencies into a project virtual environment. The launcher opens [Account settings](http://127.0.0.1:8765/settings) after the dashboard starts. Keep the terminal open while using it.
 
+This release was tested on Windows with Python 3.12 and 3.14. Linux and macOS have not yet been tested.
+
 To try fictional data first, double-click **Start Demo.cmd** or run `python3 start.py --demo`. Demo data is isolated from your own portfolios and needs no credentials. Use `--port 8766` if the default port is busy. Use `--no-browser` to open the loopback URL yourself.
 
 ## Connect Trading 212
