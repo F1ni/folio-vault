@@ -2,7 +2,13 @@
 
 Folio Vault is Investing OS's free, MIT-licensed portfolio dashboard. Run it on your own computer to view holdings, balances, transactions, dividends, performance, risk, and allocation. It includes a read-only Trading 212 connector for permitted use with your own eligible account.
 
-## Install and launch
+## Set up with a coding agent
+
+Copy this into a coding agent that can run commands on your computer:
+
+> Set up Folio Vault on this computer from https://github.com/F1ni/investing-os-demo. Clone it into a local folder, or use my existing checkout if I already have one. Check for Python 3.12 or later and install it if needed. Use the repository's launcher to install dependencies and start the app locally. Verify that Account settings loads, open it in my browser, and tell me how to open it again later. Let me enter my Trading 212 account number, API key, and secret myself in the dashboard. Keep those details out of chat. If this is an existing setup with connected accounts, start with `--no-refresh` so setup does not trigger a broker refresh. If I only want to try the app, launch it with `--demo` and open the sample dashboard instead.
+
+## Install and launch manually
 
 1. Install [Python 3.12 or later](https://www.python.org/downloads/).
 2. Clone this repository or use **Code → Download ZIP** on GitHub and extract it.
