@@ -17,8 +17,7 @@ class BrokerRunnerTests(TestCase):
         self.store = LiveStore(self.root / "accounts.sqlite3")
         self.account = self.store.add_account("Test portfolio")["id"]
         self.credentials = self.root / ".env"
-        self.enterContext(patch("investing_os.broker_cli.require_connector"))
-        self.reader = self.enterContext(patch("investing_os.broker_cli.authorized_reader"))
+        self.reader = self.enterContext(patch("investing_os.broker_transport.authorized_reader"))
         self.reader.side_effect = Trading212ReadError("authorization_failed")
 
     def command(self, *args):
@@ -93,10 +92,10 @@ class BrokerRunnerTests(TestCase):
         self.store.request_refresh(self.account, require_live=True)
         self.store.request_refresh(secondary, require_live=True)
         self.command("--credentials", str(self.credentials), "refresh", "--scheduled")
-        self.assertEqual([call.args[1] for call in self.reader.call_args_list], [self.account])
+        self.assertEqual([call.args[0] for call in self.reader.call_args_list], [self.account])
         self.assertTrue(self.store.get_account(secondary)["pending_refresh"])
         self.reader.reset_mock()
         self.command("--credentials", str(self.credentials), "refresh", "--pending")
         self.reader.assert_not_called()
         self.command("--credentials", str(self.credentials), "refresh", "--all")
-        self.assertEqual({call.args[1] for call in self.reader.call_args_list}, {self.account, secondary})
+        self.assertEqual({call.args[0] for call in self.reader.call_args_list}, {self.account, secondary})

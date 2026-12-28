@@ -956,16 +956,3 @@ tbody td small {
     animation-duration: 0.01ms !important;
   }
 }
-
-.connector-prompt { max-width: 720px; margin-bottom: 12px; }
-.connector-prompt textarea {
-  width: 100%;
-  padding: 12px;
-  resize: vertical;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-}
-.connector-prompt button { align-self: flex-start; }

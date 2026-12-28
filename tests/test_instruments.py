@@ -35,6 +35,7 @@ class InstrumentIdentityTests(unittest.TestCase):
         for ticker, isin, currency, issuer, asset_type, sector, headquarters in (
             ("AAPL_US_EQ", "US0378331005", "USD", "apple", "Equity", "Information technology", "United States"),
             ("MSFT_US_EQ", "US5949181045", "USD", "microsoft", "Equity", "Information technology", "United States"),
+            ("CRDO_US_EQ", "KYG254571055", "USD", "credo-technology-group", "Equity", "Information technology", "United States"),
             ("VWRP_UK_EQ", "IE00BK5BQT80", "GBP", "vanguard-ftse-all-world-ucits-etf", "ETF", None, None),
         ):
             with self.subTest(ticker=ticker):

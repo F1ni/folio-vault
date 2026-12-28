@@ -1,3 +1,3 @@
-# Investing OS Demo
+# Folio Vault
 
 @AGENTS.md

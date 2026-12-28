@@ -8,8 +8,6 @@
 {% macro account_status(account, job, show_activation=false) -%}
   {% if not account.connected %}
   <p>Disconnected. Saved history remains available.</p>
-  {% elif job.connector in ['missing', 'incompatible', 'unavailable'] %}
-  <p>Local connector required. Any saved history remains available.</p>
   {% elif show_activation and not account.live_enabled %}
   <p>Activation required.</p>
   {% elif account.status == 'refreshing' and job.state == 'running' %}

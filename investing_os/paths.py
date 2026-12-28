@@ -75,12 +75,12 @@ def remember_credential_path(database, selected):
 
 
 def database_path(data_dir=None):
-    root = data_dir if data_dir is not None else default_data_home() / "investing-os-demo"
+    root = data_dir if data_dir is not None else default_data_home() / "investing-os" / "demo"
     return external_path(root / "portfolio.sqlite3")
 
 
 def private_database_path(data_dir=None):
-    root = data_dir if data_dir is not None else default_data_home() / "investing-os-tracker" / "private"
+    root = data_dir if data_dir is not None else default_data_home() / "investing-os" / "private"
     path = root.expanduser().absolute() / "accounts.sqlite3"
     external_path(path)
     return path

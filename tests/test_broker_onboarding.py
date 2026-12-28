@@ -27,13 +27,12 @@ class OwnerOnboardingTests(TestCase):
         self.root = Path(self.enterContext(TemporaryDirectory()))
         self.store = LiveStore(self.root / "accounts.sqlite3")
         self.config = self.root / ".env"
-        self.enterContext(patch("investing_os.broker_cli.require_connector"))
-        self.reader = self.enterContext(patch("investing_os.broker_cli.authorized_reader"))
+        self.reader = self.enterContext(patch("investing_os.broker_transport.authorized_reader"))
         self.reader.side_effect = self.make_reader
         self.enterContext(patch("socket.socket", side_effect=AssertionError("Network prohibited during tests")))
 
     @staticmethod
-    def make_reader(factory, account_id, *, credential_path, expected_account_id, verify_identity):
+    def make_reader(account_id, *, credential_path, expected_account_id, confirmed, verify_identity):
         identity = broker_identity_digest(expected_account_id)
         verify_identity(account_id, identity)
         credential_pair(credential_path, account_id)

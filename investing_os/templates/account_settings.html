@@ -60,22 +60,18 @@
   <header class="page-head">
     <div>
       <h1>Account settings</h1>
-      <p class="page-description">Manage your local portfolios, read-only sync, and optional public market data.</p>
+      <p class="page-description">Manage your local Trading 212 portfolios, read-only sync, and optional public market data.</p>
     </div>
     {% if eligible and refresh_job.enabled %}{{ button(refresh_job, csrf, '/settings/refresh', 'Refresh all') }}{% endif %}
   </header>
   {% include "refresh_feedback.html" %}
   {% if error %}<p class="inline-notice" data-tone="error" role="alert">{{ error }}</p>{% endif %}
 
-  {% if connector_prompt %}{% include "connector_setup.html" %}{% endif %}
-
   <section class="panel full-panel" aria-labelledby="add-account">
     <div class="section-heading">
       <h2 id="add-account">Add a portfolio</h2>
       {% if refresh_job.enabled %}
       <p>Use a read-only key pair for the account you want to track. The first refresh checks the account number before importing holdings or history.</p>
-      {% elif connector_prompt %}
-      <p>Save a portfolio name now and connect it after installing a local connector.</p>
       {% else %}
       <p>Save a portfolio name for later. Open the dashboard with refresh enabled to connect to Trading 212.</p>
       {% endif %}
@@ -149,12 +145,10 @@
       <summary>Terminal commands</summary>
       <p>Run the matching command from the repository checkout. The terminal lists portfolios by name.</p>
       <ul>
-        {% if not connector_prompt %}
         <li><code>python -m investing_os.broker_cli setup</code> is an alternative way to enter credentials and connect a portfolio.</li>
         <li><code>python -m investing_os.broker_cli test</code> verifies the saved account and reads an updated portfolio.</li>
         <li><code>python -m investing_os.broker_cli rotate</code> replaces the saved key pair and verifies it.</li>
         <li><code>python -m investing_os.broker_cli reconnect</code> restores an existing account with its saved history.</li>
-        {% endif %}
         <li><code>python -m investing_os.broker_cli delete</code> permanently removes the selected portfolio's local settings, saved values, activity and credential entries after typed confirmation. Existing backups and Trading 212 credentials are preserved.</li>
       </ul>
       <p>For a custom runtime or credential location, pass the same <code>--data-dir</code> or <code>--credentials</code> option before the terminal subcommand.</p>
@@ -165,7 +159,7 @@
   <section class="panel full-panel" aria-labelledby="market-data-settings">
     <div class="section-heading">
       <h2 id="market-data-settings">Market data &amp; local cache</h2>
-      <p>Fetch optional public market data independently of broker refreshes. Offline launch (<code>--no-refresh</code>) disables all network contact. Account balances, quantities, cost basis and credentials are never sent.</p>
+      <p>Optional public market-data integration runs once after startup or manual refresh when enabled. Offline launch (<code>--no-refresh</code>) disables all network contact. Account balances, quantities, cost basis and credentials are never sent.</p>
     </div>
     <form action="/settings/market-data" method="post" class="scope-form account-form settings-form-stack">
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -187,9 +181,6 @@
       </div>
       <button type="submit">Save market-data settings</button>
     </form>
-    {% if market_config.enabled and market_config.provider != 'none' and refresh_job.network_enabled %}
-    {{ button(refresh_job, csrf, '/settings/market-data/refresh', 'Refresh market data', secondary=true) }}
-    {% endif %}
     {% if market_summary and market_summary.exists %}
     <p class="fine-print">Local cache: {{ market_summary.counts.get('daily_price', 0) }} daily prices · {{ market_summary.counts.get('quote_observation', 0) }} quotes · {{ market_summary.counts.get('fx_rate', 0) }} FX rates · {{ market_summary.counts.get('corporate_action', 0) }} corporate actions · {{ market_summary.counts.get('instrument_metadata', 0) }} metadata records.</p>
     {% else %}

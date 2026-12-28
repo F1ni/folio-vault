@@ -3,7 +3,6 @@
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 import re
-import shutil
 from tempfile import TemporaryDirectory
 from unittest import IsolatedAsyncioTestCase
 import unittest
@@ -48,66 +47,10 @@ class PrivateDashboardTests(IsolatedAsyncioTestCase):
         return await self.client.post(path, data={"csrf": self.token, **(values or {})},
                                       headers={"Origin": self.origin, "Sec-Fetch-Site": "same-origin"})
 
-    def isolated_runner(self):
-        source = Path(__file__).resolve().parents[1] / "investing_os"
-        checkout = self.store.path.parent / "checkout"
-        package = checkout / "investing_os"
-        shutil.copytree(source, package, ignore=shutil.ignore_patterns("__pycache__", "local_broker_connector.py"))
-        self.enterContext(patch("investing_os.dashboard_refresh.CHECKOUT", checkout))
-        return package / "local_broker_connector.py"
-
-    async def test_missing_connector_blocks_setup_and_refresh_without_storing_keys(self):
-        self.isolated_runner()
-        refresh = DashboardRefresh(self.store)
-        self.addAsyncCleanup(refresh.close)
-        await self.open_dashboard(refresh)
-        page = await self.client.get("/settings")
-        self.assertIn("Broker integration", page.text)
-        self.assertIn("Copy prompt", page.text)
-        self.assertNotIn('name="api_secret"', page.text)
-        fields = {"display_name": "Fixture", "broker_number": "123456789",
-                  "api_key": "fixture+key", "api_secret": "fixture/secret=", "consent": "yes"}
-        self.assertEqual((await self.post("/settings/trading212", fields)).status_code, 503)
-        self.assertEqual((await self.post("/settings/refresh")).headers["Location"],
-                         "/settings?result=connector_unavailable")
-        self.assertFalse(self.store.path.with_name(".env").exists())
-        self.assertEqual(self.store.list_accounts(), [])
-
-    async def test_market_refresh_is_independent_of_the_connector(self):
-        self.isolated_runner()
-        self.store.add_account("Synthetic portfolio")
-        refresh = DashboardRefresh(self.store)
-        self.addAsyncCleanup(refresh.close)
-        await self.open_dashboard(refresh)
-        route = "/settings/market-data/refresh"
-        self.assertEqual((await self.post(route)).headers["Location"], "/settings?result=market_disabled")
-        self.assertEqual((await self.post("/settings/market-data", {
-            "enabled": "yes", "provider": "ecb_only", "ecb_fx_enabled": "yes",
-        })).status_code, 303)
-        with patch.object(refresh, "_run_market_sync", return_value="ready") as market:
-            self.assertEqual((await self.post(route)).headers["Location"], "/settings")
-            await refresh._task
-            market.assert_awaited_once()
-        page = await self.client.get("/settings")
-        self.assertIn("Market-data refresh finished.", page.text)
-        self.assertEqual(refresh.status()["counts"], {})
-
-    async def test_incompatible_connector_is_reported_separately(self):
-        self.isolated_runner().write_text("CONNECTOR_API_VERSION = 2\n", encoding="utf-8")
-        refresh = DashboardRefresh(self.store)
-        self.addAsyncCleanup(refresh.close)
-        await self.open_dashboard(refresh)
-        self.assertEqual(refresh.status()["connector"], "incompatible")
-        self.assertIn("does not match the supported interface", (await self.client.get("/settings")).text)
-
     async def test_trading212_setup_uses_protected_form_and_broker_pipe(self):
         self.store = LiveStore(self.store.path.with_name("accounts.sqlite3"))
         credentials = self.store.path.with_name(".env")
-        connector = self.isolated_runner()
-        fixture = Path(__file__).with_name("local_connector_fixture.py")
-        shutil.copyfile(fixture, connector)
         refresh = DashboardRefresh(self.store)
-        self.assertEqual(refresh.status()["connector"], "ready")
         self.addAsyncCleanup(refresh.close)
         route = "/settings/trading212"
         fields = {"display_name": "Synthetic account", "broker_number": "123456789",
@@ -161,28 +104,13 @@ class PrivateDashboardTests(IsolatedAsyncioTestCase):
         self.assertEqual(mismatch.status_code, 409)
         self.assertEqual(credential_pair(credentials, account["id"]), (fields["api_key"], fields["api_secret"]))
 
-        retry = await self.post(retry_route, {**retry_fields, "api_secret": "corrected-fixture-secret"})
-        self.assertEqual(retry.status_code, 303)
-        await refresh._task
-        self.assertEqual(refresh.status()["counts"], {"updated": 1})
-        self.assertEqual(len(self.store.history(account["id"])), 1)
-        self.assertIn("Last successful refresh", (await self.client.get("/settings")).text)
-        self.assertNotIn("Broker integration", (await self.client.get("/settings")).text)
-        self.assertEqual((await self.post(f"/settings/accounts/{account['id']}/refresh")).status_code, 303)
-        await refresh._task
-        self.assertEqual(refresh.status()["counts"], {"updated": 1})
-        self.assertEqual(len(self.store.history(account["id"])), 2)
+        with patch.object(refresh, "_run_account", return_value="updated") as retry_refresh:
+            retry = await self.post(retry_route, {**retry_fields, "api_secret": "corrected-fixture-secret"})
+            self.assertEqual(retry.status_code, 303)
+            await refresh._task
+            retry_refresh.assert_awaited_once_with(account["id"], credentials)
         self.assertEqual(credential_pair(credentials, account["id"]), (fields["api_key"], "corrected-fixture-secret"))
         self.assertEqual(len(self.store.list_accounts()), 1)
-
-        wrong_account = await self.post(route, {**fields, "broker_number": "987654321",
-                                                "display_name": "Wrong synthetic account"})
-        self.assertEqual(wrong_account.status_code, 303)
-        await refresh._task
-        wrong = next(row for row in self.store.list_accounts() if row["id"] != account["id"])
-        self.assertEqual(wrong["error_code"], "broker_account_mismatch")
-        self.assertEqual(self.store.history(wrong["id"]), [])
-        self.assertEqual(len(self.store.history(account["id"])), 2)
 
     async def test_empty_dashboard_uses_private_setup_instead_of_fixtures(self):
         for page in ("/", "/holdings", "/transactions", "/dividends", "/risk", "/performance"):

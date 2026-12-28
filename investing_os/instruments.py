@@ -26,6 +26,9 @@ BROADCOM_ID = "https://www.sec.gov/Archives/edgar/data/1363526/00013635262600011
 APPLE_REPORT = "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm"
 MICROSOFT_REPORT = "https://www.microsoft.com/investor/reports/ar25/"
 APPLE_MICROSOFT_IDS = "https://www.sec.gov/Archives/edgar/data/756913/000114554923033476/primary_doc.xml"
+CREDO_REPORT = "https://www.sec.gov/Archives/edgar/data/1807794/000162828026076748/crdo-20261031.htm"
+CREDO_ID = "https://www.sec.gov/Archives/edgar/data/1485894/000175272423144911/xslFormNPORT-P_X01/primary_doc.xml"
+CREDO_HQ = "https://s205.q4cdn.com/511065572/files/doc_downloads/2025/Credo-ESG-Report-122925.pdf#page=24"
 GRAB_REPORT = "https://www.sec.gov/Archives/edgar/data/1855612/000185561226000020/ck0001855612-20251231.htm"
 GRAB_MERGER = "https://classic.nasdaqtrader.com/TraderNews.aspx?id=ECA2021-267"
 ROCKET_LAB_REPORT = "https://www.sec.gov/Archives/edgar/data/1819994/000181999426000074/rklb-20260930.htm"
@@ -54,6 +57,11 @@ CURRENT_LISTINGS = {
         "Broadcom Inc.", "AVGO", "US11135F1012", "broadcom",
         "Nasdaq", "USD", "Equity", "Information technology", "Semiconductors and infrastructure software", "United States",
         (BROADCOM_REPORT, BROADCOM_ID),
+    ),
+    "CRDO_US_EQ": Listing(
+        "Credo Technology Group Holding Ltd", "CRDO", "KYG254571055", "credo-technology-group",
+        "Nasdaq", "USD", "Equity", "Information technology", "Connectivity semiconductors", "United States",
+        (CREDO_REPORT, CREDO_ID, CREDO_HQ),
     ),
     "GRAB_US_EQ": Listing(
         "Grab Holdings Limited", "GRAB", "KYG4124C1096", "grab-holdings",

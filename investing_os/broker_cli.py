@@ -10,8 +10,6 @@ import sqlite3
 import sys
 from threading import Thread
 
-from .broker_connector import authorized_reader, require_connector
-from .trading212 import Trading212ReadError
 from .paths import private_database_path, remember_credential_path, selected_credential_path
 
 
@@ -54,22 +52,12 @@ def parser():
     backup = commands.add_parser("backup", help="Back up the private store, including sync metadata.")
     backup.add_argument("destination", type=Path)
     commands.add_parser("market-sync", help="Run one bounded, opt-in market-data cache sync pass.")
-    commands.add_parser("connector-status", help="Check the local connector interface without refreshing.")
     commands.add_parser("dashboard-setup", help=argparse.SUPPRESS)
     return program
 
 
 def run(args):
     from .live_store import LiveStore
-
-    if args.command == "connector-status":
-        try:
-            require_connector()
-        except Trading212ReadError as error:
-            connector = "missing" if str(error) == "connector_missing" else "incompatible"
-        else:
-            connector = "ready"
-        return {"status": "ready", "operation": "connector_status", "connector": connector}
 
     store = LiveStore(private_database_path(args.data_dir))
     if args.confirm_live and args.command != "activate":
@@ -90,9 +78,6 @@ def run(args):
         return {"status": "ready", "operation": "remember_credentials", "network_used": False}
     if args.command in OWNER_COMMANDS:
         from .broker_onboarding import run_owner_command
-
-        if args.command != "delete":
-            require_connector()
 
         path = selected_credential_path(store.path, args.credentials)
         result = run_owner_command(args.command, store, path, partial(run_refresh, store))
@@ -134,12 +119,9 @@ def dashboard_setup(store, path):
     from .broker_config import checked_credential
     from .broker_onboarding import OWNER_ERRORS, OwnerInputError, checked_broker_number, configure_portfolio
     from .live_store import AccountStoreError, checked_account_id
+    from .trading212 import Trading212ReadError
 
     report = {"operation": "dashboard_setup", "status": "error"}
-    try:
-        require_connector()
-    except Trading212ReadError:
-        return {**report, "code": "connector_unavailable"}
     payload = sys.stdin.buffer.read(16_385)
     try:
         if len(payload) > 16_384:
@@ -167,21 +149,21 @@ def dashboard_setup(store, path):
 
 
 def run_refresh(store, credential_path, account_id, *, scheduled=False, pending=False, full_history=False):
+    from .broker_transport import authorized_reader
     from .live_sync import refresh_account
 
-    if account_id:
-        store.live_broker_account(account_id)
-    factory = require_connector()
     unattended = scheduled or pending
 
     def reader_for(account_id):
         expected_account_id, run_token = store.broker_refresh_target(account_id, unattended=unattended)
         return authorized_reader(
-            factory, account_id, credential_path=credential_path, expected_account_id=expected_account_id,
+            account_id, credential_path=credential_path, expected_account_id=expected_account_id,
+            confirmed=True,
             verify_identity=partial(store.verify_broker_identity, unattended=unattended, run_token=run_token),
         )
 
     if account_id:
+        store.live_broker_account(account_id)
         outcomes = [refresh_account(store, account_id, reader_for, full_history=full_history)]
     else:
         accounts = store.list_accounts(include_disconnected=False)
@@ -240,8 +222,6 @@ def main():
             watch_dashboard_parent()
     try:
         result = run(args)
-    except Trading212ReadError:
-        result = {"status": "error", "message": "Install a compatible local connector in Account settings."}
     except OSError:
         result = {"status": "error", "message": "Could not access the private runtime or configuration."}
     except (sqlite3.Error, TypeError):

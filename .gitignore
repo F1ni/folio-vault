@@ -11,5 +11,10 @@ __pycache__/
 *.db-*
 grant-*.json
 market_config.json
+authorization.json
+*.pem
+*.key
+backups/
+exports/
 research/
 /investing_os/local_broker_connector.py

@@ -13,32 +13,12 @@ from .market_sync import load_market_config
 from .paths import CHECKOUT, selected_credential_path
 
 
-def connector_status():
-    """Check the local interface in the broker process without loading keys."""
-    try:
-        result = subprocess.run(
-            [sys.executable, "-E", "-s", "-m", "investing_os.broker_cli", "connector-status"],
-            cwd=CHECKOUT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            timeout=5, check=True,
-            **({"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}),
-        )
-        report = json.loads(result.stdout)
-        if isinstance(report, dict) and report.get("operation") == "connector_status":
-            status = report.get("connector")
-            if status in ("ready", "missing", "incompatible"):
-                return status
-    except (OSError, subprocess.SubprocessError, ValueError):
-        pass
-    return "unavailable"
-
-
 class DashboardRefresh:
     def __init__(self, store, *, credentials=None, enabled=True):
         self._store = store
         self._credential_override = (Path(credentials).expanduser().absolute()
                                      if enabled and credentials is not None else None)
         self._enabled = enabled
-        self._connector = connector_status() if enabled else "not_checked"
         self._lock = asyncio.Lock()
         self._startup = None
         self._task = None
@@ -49,14 +29,12 @@ class DashboardRefresh:
 
     def status(self):
         snapshot = self._status
-        return {**snapshot, "enabled": self._enabled and self._connector == "ready",
-                "connector": self._connector, "network_enabled": self._enabled,
-                "active_accounts": list(snapshot["active_accounts"]),
+        return {**snapshot, "enabled": self._enabled, "active_accounts": list(snapshot["active_accounts"]),
                 "counts": dict(snapshot["counts"])}
 
     def launch(self):
         """Schedule a single startup refresh after the dashboard is listening."""
-        if self._enabled and self._connector == "ready" and self._startup is None:
+        if self._enabled and self._startup is None:
             self._startup = asyncio.create_task(self._start_all())
 
     async def _start_all(self):
@@ -70,8 +48,6 @@ class DashboardRefresh:
             checked_account_id(account_id)
         if not self._enabled or self._closing:
             return "offline"
-        if self._connector != "ready":
-            return "connector_unavailable"
         async with self._lock:
             if self._task is not None and not self._task.done():
                 return "busy"
@@ -83,33 +59,15 @@ class DashboardRefresh:
             self._begin(accounts)
             return "started"
 
-    async def start_market(self):
-        if not self._enabled or self._closing:
-            return "offline"
-        async with self._lock:
-            if self._closing:
-                return "offline"
-            if self._task is not None and not self._task.done():
-                return "busy"
-            config = await asyncio.to_thread(load_market_config, self._store.path)
-            if self._closing:
-                return "offline"
-            if not config.get("enabled") or config.get("provider") == "none":
-                return "market_disabled"
-            self._begin((), market_only=True)
-            return "started"
-
-    def _begin(self, accounts, *, credentials=None, sync_market=True, market_only=False):
+    def _begin(self, accounts, *, credentials=None, sync_market=True):
         generation = self._status["generation"] + 1
         self._status = {"state": "running", "generation": generation, "started_at": utc_stamp(utc_now()),
-                        "active_accounts": accounts, "counts": {}, "market_only": market_only}
+                        "active_accounts": accounts, "counts": {}}
         self._task = asyncio.create_task(self._run(accounts, credentials=credentials, sync_market=sync_market))
 
     async def connect_portfolio(self, fields):
         if not self._enabled or self._closing:
             return "offline"
-        if self._connector != "ready":
-            return "connector_unavailable"
         async with self._lock:
             if self._closing:
                 return "offline"
@@ -154,7 +112,7 @@ class DashboardRefresh:
         return tuple(row["id"] for row in accounts if row["connected"] and row["live_enabled"])
 
     async def _run(self, accounts, *, credentials=None, sync_market=True):
-        if accounts and credentials is None:
+        if credentials is None:
             credentials = selected_credential_path(self._store.path, self._credential_override)
         counts = {}
         for index, account_id in enumerate(accounts):
@@ -168,7 +126,7 @@ class DashboardRefresh:
             cfg = await asyncio.to_thread(load_market_config, self._store.path)
             if cfg.get("enabled") and cfg.get("provider") != "none":
                 market_status = await self._run_market_sync()
-        self._status = {**self._status, "state": "failed" if "failed" in counts or market_status == "failed" else "complete",
+        self._status = {**self._status, "state": "failed" if "failed" in counts else "complete",
                         "active_accounts": (), "counts": counts, "market_status": market_status}
 
     async def _run_market_sync(self):

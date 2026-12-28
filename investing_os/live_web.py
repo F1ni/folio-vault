@@ -15,16 +15,13 @@ from .live_sync import http_failure_details
 from .live_views import instrument_detail_view, portfolio_details, portfolio_url, view_filters
 from .market_data import MarketDataCache, market_cache_path
 from .market_sync import load_market_config, save_market_config
-from .paths import CHECKOUT
 from .research import RESEARCH_ROOT
 
 
 HOST = re.compile(r"(127\.0\.0\.1|localhost)(?::([1-9][0-9]{0,4}))?")
 MAX_FORM_BYTES = 4096
 MAX_SETUP_FORM_BYTES = 14_336
-CONNECTOR_PROMPT = CHECKOUT / "docs" / "LOCAL_CONNECTOR_PROMPT.txt"
 SETUP_ERRORS = {
-    "connector_unavailable": (503, "Install a compatible local connector and restart the dashboard."),
     "busy": (409, "A refresh is running. Try connecting again after it finishes."),
     "invalid_setup": (422, "Check the portfolio name and enter the exact API key and secret without spaces or quotes."),
     "invalid_display_name": (422, "Enter a portfolio name of 1 to 80 printable characters."),
@@ -45,9 +42,6 @@ MESSAGES = {
     "disconnected": "Portfolio disconnected. Saved history is still available.",
     "no_accounts": "No activated accounts are available for this refresh.",
     "offline": "Offline mode. Trading 212 refresh is disabled.",
-    "connector_unavailable": "Trading 212 refresh needs a compatible local connector. See Account settings.",
-    "market_disabled": "Enable a market-data provider before refreshing.",
-    "market_busy": "A refresh is already running.",
     "refresh_error": "The local refresh could not start. Any saved portfolio remains available.",
 }
 PORTFOLIO_PAGES = {
@@ -196,8 +190,6 @@ def register_private_routes(app, templates, store, refresh=None, research_root=R
         return render(request, "account_settings.html", {
             **refresh_context(job, accounts), "active_page": "settings", "accounts": accounts,
             "market_config": market_config, "market_summary": market_summary,
-            "connector_prompt": CONNECTOR_PROMPT.read_text(encoding="utf-8") if job.get("connector") in
-                                {"missing", "incompatible", "unavailable"} else None,
             "notice": notice, "error": error,
         }, status)
 
@@ -224,18 +216,6 @@ def register_private_routes(app, templates, store, refresh=None, research_root=R
         except OSError:
             return await run_in_threadpool(settings_view, request, error="Could not save market-data settings.", status=503)
         return settings_redirect("market_saved")
-
-    @app.post("/settings/market-data/refresh")
-    async def refresh_market_settings(request: Request):
-        if await private_form(request, token):
-            raise HTTPException(400, "Market-data refresh request is invalid.")
-        try:
-            outcome = await refresh.start_market() if refresh is not None else "offline"
-        except (ValueError, OSError, sqlite3.Error):
-            outcome = "refresh_error"
-        if outcome == "busy":
-            outcome = "market_busy"
-        return settings_redirect(outcome) if outcome in MESSAGES else RedirectResponse("/settings", status_code=303)
 
     @app.post("/settings/accounts")
     async def add_account(request: Request):

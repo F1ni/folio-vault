@@ -1,5 +1,6 @@
 """Install and open the local portfolio dashboard using a project virtual environment."""
 
+import argparse
 import os
 from pathlib import Path
 import subprocess
@@ -11,6 +12,9 @@ def main():
     if sys.version_info < (3, 12):
         print("Install Python 3.12 or later from https://www.python.org/downloads/", file=sys.stderr)
         return 1
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument("--data-dir", help="Runtime directory outside this checkout.")
+    options, dashboard_args = parser.parse_known_args()
 
     project = Path(__file__).resolve().parent
     environment = project / ".venv"
@@ -27,9 +31,10 @@ def main():
                 cwd=project, check=True,
             )
             installed.write_bytes(wanted)
-        with subprocess.Popen(
-            [str(executable), "-m", "investing_os", "dashboard", *sys.argv[1:]], cwd=project,
-        ) as dashboard:
+        command = [str(executable), "-m", "investing_os"]
+        if options.data_dir is not None:
+            command.extend(("--data-dir", options.data_dir))
+        with subprocess.Popen([*command, "dashboard", *dashboard_args], cwd=project) as dashboard:
             try:
                 return dashboard.wait()
             except KeyboardInterrupt:

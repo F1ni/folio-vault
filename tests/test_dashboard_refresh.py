@@ -56,7 +56,6 @@ class DashboardRefreshTests(IsolatedAsyncioTestCase):
         self.disconnected = self.store.add_account("Disconnected")["id"]
         self.store.activate_account(self.disconnected, 456)
         self.store.update_account(self.disconnected, connected=False)
-        self.enterContext(patch("investing_os.dashboard_refresh.connector_status", return_value="ready"))
         self.spawn = self.enterContext(patch("investing_os.dashboard_refresh.asyncio.create_subprocess_exec"))
 
     async def wait(self, event):

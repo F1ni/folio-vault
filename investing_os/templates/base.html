@@ -45,12 +45,10 @@
 
       <div class="header-utils">
         {% if fixture_mode %}
-        <span class="status-pill status-pill-info" title="Fictional portfolio data"><span class="status-dot" aria-hidden="true"></span>Demo mode</span>
+        <span class="status-pill status-pill-info" title="Simulated data"><span class="status-dot" aria-hidden="true"></span>Fixture mode</span>
         {% elif refresh_job is defined and refresh_job %}
           {% if refresh_job.state == 'running' %}
           <span class="status-pill status-pill-info" title="Sync in progress"><span class="status-dot" aria-hidden="true"></span>Syncing…</span>
-          {% elif refresh_job.network_enabled and refresh_job.connector in ['missing', 'incompatible', 'unavailable'] %}
-          <span class="status-pill status-pill-warn"><span class="status-dot" aria-hidden="true"></span>Connector required</span>
           {% elif not refresh_job.enabled %}
           <span class="status-pill status-pill-warn" title="Offline mode — broker refresh disabled"><span class="status-dot" aria-hidden="true"></span>Offline</span>
           {% else %}
