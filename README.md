@@ -31,6 +31,33 @@ On launch, Folio Vault attempts one refresh of previously activated portfolios. 
 
 The dashboard listens only on `127.0.0.1`. The SQLite stores and broker credential file live outside the checkout in your user data directory. The broker runner sends credentials directly to Trading 212 over HTTPS and retrieves supported read data. Optional market-data requests are off by default. See the [data policy](docs/DATA_POLICY.md) for storage locations and access details.
 
+## Ask your agent about your portfolio
+
+Open **Codex** or **Google Antigravity** and choose your Folio Vault folder as the project. The agent can explain saved portfolio data, such as which holdings drive your sector exposure or how performance changed over a period. Refresh in the dashboard yourself if you want newer data. The agent's query tool reads saved observations.
+
+1. In the dashboard, open the portfolio you want to share. Copy the local ID from its address after `/account/`.
+2. Create a text file named `grant-codex.json` or `grant-antigravity.json` beside `accounts.sqlite3` in your [private data folder](docs/DATA_POLICY.md#local-data-and-privacy). Replace the example ID and expiry with your own, and set `recipient` to match the filename. This example shares holdings and allocation for one portfolio. On macOS or Linux, make the file readable only by you, for example with `chmod 600 grant-codex.json`.
+
+   ```json
+   {
+     "schema_version": 1,
+     "recipient": "codex",
+     "purpose": "portfolio_education",
+     "approved_until": "YYYY-MM-DD",
+     "accounts": {
+       "11111111111111111111111111111111": ["holdings", "allocation"]
+     }
+   }
+   ```
+
+3. Paste a question into the agent, for example:
+
+   > Use Folio Vault's `investing_os.processed_cli` with my existing grant. Explain which holdings drive my sector exposure and flag any missing classifications. Use only the holdings and allocation sections for the portfolio I approved. If the grant is missing or the data is unavailable, tell me what is missing without opening any other private files.
+
+Other grant sections are `balances`, `activity`, `performance`, `gains`, and `daily`. For questions about returns, add `performance`. Name the exact portfolio in your question if you granted access to more than one. Remove the grant file to stop future queries.
+
+Opening the folder alone does not grant access through the query tool. Approved results may be sent to the agent provider and appear in your chat history. Share only data you are comfortable sending there.
+
 ## Limitations
 
 - Trading 212 is read-only in Folio Vault. You can view supported data from your own eligible account. Place and manage orders in Trading 212.

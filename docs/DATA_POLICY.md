@@ -11,7 +11,7 @@ The credential file is plaintext on disk. The broker process reads it under your
 
 The connector uses direct TLS to Trading 212's official live origin, restricts requests to approved read-only GET paths, and verifies the account identity before fetching balances beyond the initial summary, positions, or history. The localhost form uses an origin check and CSRF token and passes newly entered credentials to the broker process over standard input. Keep the API key and secret out of logs, source control, exports, chat, and issue reports.
 
-Portfolio data stays in the local runtime. Optional external market-data requests are off by default. Enabling portfolio-derived symbol queries can reveal symbols to the chosen provider. The dashboard has no hosted backend or telemetry. Dependency downloads on first setup use the configured Python package index.
+The dashboard stores portfolio data in the local runtime. If you use an agent to query it, grant-scoped results may be sent to the agent provider and appear in chat history. Optional external market-data requests are off by default. Enabling portfolio-derived symbol queries can reveal symbols to the chosen provider. The dashboard has no hosted backend or telemetry. Dependency downloads on first setup use the configured Python package index.
 
 Research rendering and tools are included. The `research/` directory is ignored, and the download contains no personal research. Keep optional AI-access grants outside the checkout and use them only for approved accounts, fields, recipients, and purposes, subject to applicable provider permissions.
 
