@@ -1,5 +1,6 @@
 """Owner-local account settings and private portfolio views."""
 
+from datetime import UTC, datetime
 import re
 import secrets
 import sqlite3
@@ -10,6 +11,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers
 
+from .ai_access import AGENTS, DATA_SECTIONS, GRANT_DAYS, agent_access, enable_access, revoke_access
 from .live_store import ACCOUNT_ID, AccountStoreError
 from .live_sync import http_failure_details
 from .live_views import instrument_detail_view, portfolio_details, portfolio_url, view_filters
@@ -39,6 +41,8 @@ MESSAGES = {
     "portfolio_added": "Portfolio credentials saved. Check the first refresh result below.",
     "portfolio_saved": "Portfolio credentials saved. Use Refresh to check the connection.",
     "market_saved": "Market-data settings saved.",
+    "ai_enabled": "AI access saved. Open the project in your chosen agent and ask about the portfolio.",
+    "ai_revoked": "AI access revoked for this agent.",
     "disconnected": "Portfolio disconnected. Saved history is still available.",
     "no_accounts": "No activated accounts are available for this refresh.",
     "offline": "Offline mode. Trading 212 refresh is disabled.",
@@ -185,13 +189,47 @@ def register_private_routes(app, templates, store, refresh=None, research_root=R
             accounts = []
             error, status = "The local account settings could not be loaded.", 503
         market_config = load_market_config(store.path)
+        today = datetime.now(UTC).date()
         cache_path = market_cache_path(store.path)
         market_summary = MarketDataCache(cache_path).cache_summary() if cache_path.exists() else {"exists": False, "counts": {}, "coverage": []}
         return render(request, "account_settings.html", {
             **refresh_context(job, accounts), "active_page": "settings", "accounts": accounts,
             "market_config": market_config, "market_summary": market_summary,
+            "ai_agents": AGENTS, "ai_sections": DATA_SECTIONS, "ai_grant_days": GRANT_DAYS,
+            "ai_access": {agent: agent_access(store.path, agent, today) for agent in AGENTS},
+            "account_names": {account["id"]: account["display_name"] for account in accounts},
             "notice": notice, "error": error,
         }, status)
+
+    @app.post("/settings/ai-access/{recipient}")
+    async def save_agent_access(request: Request, recipient: str):
+        form = await private_form(request, token)
+        account_id = form.pop("account", "")
+        if (recipient not in AGENTS or not ACCOUNT_ID.fullmatch(account_id)
+                or form.keys() - DATA_SECTIONS.keys() or any(value != "yes" for value in form.values())):
+            raise HTTPException(400, "Choose a valid agent, portfolio, and data scope.")
+        if not form:
+            return await run_in_threadpool(settings_view, request, error="Choose at least one data category.", status=422)
+        try:
+            await run_in_threadpool(store.get_account, account_id)
+            await run_in_threadpool(enable_access, store.path, recipient, account_id, form.keys(), datetime.now(UTC).date())
+        except AccountStoreError as exc:
+            if str(exc) == "account_not_found":
+                raise HTTPException(404, "This portfolio is no longer available.") from None
+            raise HTTPException(503, "Could not load the local portfolio.") from None
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(503, "Could not save AI access in the private data folder.") from None
+        return RedirectResponse("/settings?result=ai_enabled#ai-access", status_code=303)
+
+    @app.post("/settings/ai-access/{recipient}/revoke")
+    async def revoke_agent_access(request: Request, recipient: str):
+        if await private_form(request, token) or recipient not in AGENTS:
+            raise HTTPException(400, "Choose a valid agent.")
+        try:
+            await run_in_threadpool(revoke_access, store.path, recipient)
+        except (OSError, ValueError, RuntimeError):
+            raise HTTPException(503, "Could not revoke AI access in the private data folder.") from None
+        return RedirectResponse("/settings?result=ai_revoked#ai-access", status_code=303)
 
     @app.post("/settings/market-data")
     async def save_market_settings(request: Request):

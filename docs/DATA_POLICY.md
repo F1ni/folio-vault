@@ -13,6 +13,8 @@ The connector uses direct TLS to Trading 212's official live origin, restricts r
 
 The dashboard stores portfolio data in the local runtime. If you use an agent to query it, grant-scoped results may be sent to the agent provider and appear in chat history. Optional external market-data requests are off by default. Enabling portfolio-derived symbol queries can reveal symbols to the chosen provider. The dashboard has no hosted backend or telemetry. Dependency downloads on first setup use the configured Python package index.
 
+In **Account settings → AI access**, the owner can enable 90 days of access for one portfolio and selected data categories per agent, or revoke it. Folio Vault stores these grants beside the private database. Saving a new scope replaces that agent's default grant, and revocation removes it. Revocation stops future queries through that grant. It cannot recall results already sent. Separately supplied CLI grant files must be managed separately.
+
 Research rendering and tools are included. The `research/` directory is ignored, and the download contains no personal research. Keep optional AI-access grants outside the checkout and use them only for approved accounts, fields, recipients, and purposes, subject to applicable provider permissions.
 
 Keep backups private. A backup of the account database can contain broker-derived financial data, but the broker credential file is separate. Revoke a potentially exposed pair in Trading 212 and rotate it through local setup.

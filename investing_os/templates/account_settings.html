@@ -155,6 +155,62 @@
     </details>
   </section>
 
+  <section class="panel full-panel" aria-labelledby="ai-access">
+    <div class="section-heading">
+      <h2 id="ai-access">AI access</h2>
+      <p>Share selected saved portfolio data with your agent for {{ ai_grant_days }} days. Results may be sent to the agent provider and appear in your chat history.</p>
+    </div>
+    {% if not accounts %}<p>Add a portfolio to enable sharing.</p>{% endif %}
+    {% for recipient, agent in ai_agents.items() %}
+    {% set access = ai_access[recipient] %}
+    {% set saved = access.get('accounts', {}) %}
+    {% set selected = (saved | first) if saved | length == 1 else '' %}
+    <details class="method-details" {% if access.status != 'disabled' %}open{% endif %}>
+      <summary>{{ agent }} · {{ access.status | capitalize }}</summary>
+      {% if saved %}
+      <p>{% if access.status == 'expired' %}Expired{% else %}Enabled through{% endif %} {{ access.expires }} (UTC).</p>
+      <ul>
+        {% for account_id, sections in saved.items() %}
+        <li>{{ account_names.get(account_id, 'Unavailable portfolio') }} · {% for section in sections %}{{ ai_sections[section] }}{% if not loop.last %}, {% endif %}{% endfor %}</li>
+        {% endfor %}
+      </ul>
+      {% elif access.status == 'unavailable' %}
+      <p>The saved access settings could not be read. Revoke them or enable a new scope.</p>
+      {% endif %}
+
+      {% if accounts %}
+      <form action="/settings/ai-access/{{ recipient }}" method="post" class="scope-form account-form settings-form-stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="field">
+          <label for="ai-{{ recipient }}-portfolio">Portfolio</label>
+          <select id="ai-{{ recipient }}-portfolio" name="account" required>
+            <option value="">Choose a portfolio</option>
+            {% for account in accounts %}
+            <option value="{{ account.id }}" {% if account.id == selected %}selected{% endif %}>{{ account.display_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <fieldset class="checkbox-group">
+          <legend>Data to share</legend>
+          {% for section, label in ai_sections.items() %}
+          <label class="checkbox-field"><input type="checkbox" name="{{ section }}" value="yes" {% if section in saved.get(selected, []) %}checked{% endif %}> <span>{{ label }}</span></label>
+          {% endfor %}
+        </fieldset>
+        {% if access.status != 'disabled' %}<p>Saving replaces the previous portfolio selection and data scope for {{ agent }}.</p>{% endif %}
+        <button type="submit">{% if access.status == 'enabled' %}Update access{% else %}Enable access{% endif %}</button>
+      </form>
+      {% endif %}
+
+      {% if access.status != 'disabled' %}
+      <form action="/settings/ai-access/{{ recipient }}/revoke" method="post" class="scope-form account-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit">Revoke access</button>
+      </form>
+      {% endif %}
+    </details>
+    {% endfor %}
+  </section>
+
   {% if market_config %}
   <section class="panel full-panel" aria-labelledby="market-data-settings">
     <div class="section-heading">

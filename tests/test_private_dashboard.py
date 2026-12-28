@@ -1,6 +1,7 @@
 """Account settings, localhost boundaries and private views with invented records."""
 
 from datetime import UTC, datetime, timedelta
+import os
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
@@ -11,6 +12,7 @@ from unittest.mock import patch
 from investing_os.broker_config import credential_pair
 from investing_os.dashboard_refresh import DashboardRefresh
 from investing_os.live_store import LiveStore, STREAMS
+from investing_os.processed_cli import authorize
 from investing_os.trading212 import broker_identity_digest
 
 try:
@@ -46,6 +48,52 @@ class PrivateDashboardTests(IsolatedAsyncioTestCase):
     async def post(self, path, values=None):
         return await self.client.post(path, data={"csrf": self.token, **(values or {})},
                                       headers={"Origin": self.origin, "Sec-Fetch-Site": "same-origin"})
+
+    async def test_ai_access_updates_default_grants_and_revokes_only_the_selected_agent(self):
+        first = self.store.add_account("Synthetic first")["id"]
+        second = self.store.add_account("Synthetic second")["id"]
+        codex = self.store.path.with_name("grant-codex.json")
+        antigravity = self.store.path.with_name("grant-antigravity.json")
+        today = datetime.now(UTC).date()
+        fields = {"account": first, "holdings": "yes", "allocation": "yes"}
+
+        response = await self.post("/settings/ai-access/codex", fields)
+        self.assertEqual(response.headers["Location"], "/settings?result=ai_enabled#ai-access")
+        self.assertEqual(authorize(codex, "codex", None, {"holdings", "allocation"}, today), (first,))
+        if os.name != "nt":
+            self.assertEqual(codex.stat().st_mode & 0o077, 0)
+        self.assertEqual((await self.post("/settings/ai-access/antigravity", fields)).status_code, 303)
+        self.assertIn("Codex · Enabled", (await self.client.get("/settings")).text)
+
+        edit = await self.post("/settings/ai-access/codex", {"account": second, "performance": "yes"})
+        self.assertEqual(edit.status_code, 303)
+        self.assertEqual(authorize(codex, "codex", None, {"performance"}, today), (second,))
+        with self.assertRaises(ValueError):
+            authorize(codex, "codex", (first,), {"performance"}, today)
+        with self.assertRaises(ValueError):
+            authorize(codex, "codex", None, {"holdings"}, today)
+
+        for _ in range(2):
+            response = await self.post("/settings/ai-access/codex/revoke")
+            self.assertEqual(response.headers["Location"], "/settings?result=ai_revoked#ai-access")
+        self.assertFalse(codex.exists())
+        self.assertEqual(authorize(antigravity, "antigravity", None, {"holdings"}, today), (first,))
+        self.assertIn("Codex · Disabled", (await self.client.get("/settings")).text)
+        self.assertFalse(self.store.path.with_name(".env").exists())
+
+    async def test_ai_access_rejects_untrusted_requests_and_unknown_scopes(self):
+        account = self.store.add_account("Synthetic account")["id"]
+        route = "/settings/ai-access/codex"
+        fields = {"account": account, "holdings": "yes"}
+        wrong_origin = await self.client.post(route, data={**fields, "csrf": self.token},
+                                              headers={"Origin": "https://example.test"})
+        self.assertEqual(wrong_origin.status_code, 403)
+        self.assertEqual((await self.post(route, {**fields, "csrf": "invalid"})).status_code, 403)
+        self.assertEqual((await self.post(route, {**fields, "raw": "yes"})).status_code, 400)
+        self.assertEqual((await self.post(route, {"account": account})).status_code, 422)
+        self.assertEqual((await self.post(route, {**fields, "account": "f" * 32})).status_code, 404)
+        self.assertEqual((await self.post("/settings/ai-access/other", fields)).status_code, 400)
+        self.assertFalse(self.store.path.with_name("grant-codex.json").exists())
 
     async def test_trading212_setup_uses_protected_form_and_broker_pipe(self):
         self.store = LiveStore(self.store.path.with_name("accounts.sqlite3"))

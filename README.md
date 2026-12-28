@@ -6,7 +6,7 @@ Folio Vault is Investing OS's free, MIT-licensed portfolio dashboard. Run it on 
 
 Copy this into a coding agent that can run commands on your computer:
 
-> Set up Folio Vault on this computer from https://github.com/F1ni/investing-os-demo. Clone it into a local folder, or use my existing checkout if I already have one. Check for Python 3.12 or later and install it if needed. Use the repository's launcher to install dependencies and start the app locally. Verify that Account settings loads, open it in my browser, and tell me how to open it again later. Let me enter my Trading 212 account number, API key, and secret myself in the dashboard. Keep those details out of chat. If this is an existing setup with connected accounts, start with `--no-refresh` so setup does not trigger a broker refresh. If I only want to try the app, launch it with `--demo` and open the sample dashboard instead.
+> Set up Folio Vault on this computer from https://github.com/F1ni/folio-vault. Clone it into a local folder, or use my existing checkout if I already have one. Check for Python 3.12 or later and install it if needed. Use the repository's launcher to install dependencies and start the app locally. Verify that Account settings loads, open it in my browser, and tell me how to open it again later. Let me enter my Trading 212 account number, API key, and secret myself in the dashboard. Keep those details out of chat. If this is an existing setup with connected accounts, start with `--no-refresh` so setup does not trigger a broker refresh. If I only want to try the app, launch it with `--demo` and open the sample dashboard instead.
 
 ## Install and launch manually
 
@@ -33,30 +33,13 @@ The dashboard listens only on `127.0.0.1`. The SQLite stores and broker credenti
 
 ## Ask your agent about your portfolio
 
-Open **Codex** or **Google Antigravity** and choose your Folio Vault folder as the project. The agent can explain saved portfolio data, such as which holdings drive your sector exposure or how performance changed over a period. Refresh in the dashboard yourself if you want newer data. The agent's query tool reads saved observations.
+1. In Folio Vault, open **Account settings → AI access** and expand **Codex** or **Google Antigravity**.
+2. Choose a portfolio and the data categories you want to share, then click **Enable access**.
+3. Open your agent with the Folio Vault folder as its project and ask a question, for example **“Which holdings drive my sector exposure?”** or **“How did my portfolio perform over the last three months?”**
 
-1. In the dashboard, open the portfolio you want to share. Copy the local ID from its address after `/account/`.
-2. Create a text file named `grant-codex.json` or `grant-antigravity.json` beside `accounts.sqlite3` in your [private data folder](docs/DATA_POLICY.md#local-data-and-privacy). Replace the example ID and expiry with your own, and set `recipient` to match the filename. This example shares holdings and allocation for one portfolio. On macOS or Linux, make the file readable only by you, for example with `chmod 600 grant-codex.json`.
+Enable **Holdings** and **Sector and asset allocation** for the first example, or **Performance and risk** for the second. The agent uses saved observations. Refresh in the dashboard if you want newer data.
 
-   ```json
-   {
-     "schema_version": 1,
-     "recipient": "codex",
-     "purpose": "portfolio_education",
-     "approved_until": "YYYY-MM-DD",
-     "accounts": {
-       "11111111111111111111111111111111": ["holdings", "allocation"]
-     }
-   }
-   ```
-
-3. Paste a question into the agent, for example:
-
-   > Use Folio Vault's `investing_os.processed_cli` with my existing grant. Explain which holdings drive my sector exposure and flag any missing classifications. Use only the holdings and allocation sections for the portfolio I approved. If the grant is missing or the data is unavailable, tell me what is missing without opening any other private files.
-
-Other grant sections are `balances`, `activity`, `performance`, `gains`, and `daily`. For questions about returns, add `performance`. Name the exact portfolio in your question if you granted access to more than one. Remove the grant file to stop future queries.
-
-Opening the folder alone does not grant access through the query tool. Approved results may be sent to the agent provider and appear in your chat history. Share only data you are comfortable sending there.
+Access lasts 90 days and applies to the selected portfolio and categories. Return to **AI access** to change the scope, renew it, or revoke future queries for that agent. Choose only data you are comfortable sharing with the agent provider. Results may appear in your chat history.
 
 ## Limitations
 

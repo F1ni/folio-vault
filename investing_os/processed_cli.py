@@ -1,14 +1,14 @@
 """Grant-scoped portfolio outputs for approved model recipients."""
 
 import argparse
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 import json
-import os
 from pathlib import Path
 import sqlite3
 import sys
 
+from .ai_access import AGENTS, DATA_SECTIONS, default_grant_path, read_grant
 from .daily_analytics import holding_daily_movement, todays_movers
 from .instruments import describe_listing
 from .live_analytics import (
@@ -17,14 +17,13 @@ from .live_analytics import (
 from .live_reconstruction import holding_period_returns, portfolio_chart_model
 from .live_store import ACCOUNT_ID, AccountStoreError, LiveStore, checked_name, exact_sum
 from .market_data import MarketDataCache, market_cache_path
-from .paths import external_path, private_database_path
+from .paths import private_database_path
 from .research import RESEARCH_ROOT, research_index
 
 
-RECIPIENTS = {"codex", "antigravity"}
-SECTIONS = {"balances", "holdings", "activity", "performance", "allocation", "gains", "daily"}
+RECIPIENTS = AGENTS.keys()
+SECTIONS = DATA_SECTIONS.keys()
 RANGES = ("1d", "1w", "1m", "3m", "ytd", "1y", "max")
-MAX_GRANT_BYTES = 32_768
 BALANCE_FIELDS = ("source", "observed_at", "currency", "total_value", "investment_value", "available_cash",
                   "in_pies", "reserved_cash", "coverage")
 RECONCILIATION_FIELDS = ("status", "scope", "summary_residual", "holdings_residual")
@@ -38,13 +37,6 @@ VALUE_HISTORY_FIELDS = ("observed_at", "currency", "total_value")
 BROKER_GAIN_FIELDS = ("currency", "broker_realised_pnl", "broker_unrealised_pnl")
 
 
-def unique_object(pairs):
-    result = dict(pairs)
-    if len(result) != len(pairs):
-        raise ValueError("Duplicate grant keys.")
-    return result
-
-
 def authorize(grant_path, recipient, accounts, sections, today, *, select_by_name=False):
     """Validate explicit selection and field grants before opening the private store."""
     if recipient not in RECIPIENTS or not sections or not sections <= SECTIONS:
@@ -52,43 +44,24 @@ def authorize(grant_path, recipient, accounts, sections, today, *, select_by_nam
     if accounts is not None and (not accounts or len(accounts) != len(set(accounts))
                                  or not all(ACCOUNT_ID.fullmatch(account) for account in accounts)):
         raise ValueError("Invalid processed-data scope.")
-    supplied = grant_path.expanduser()
-    if (supplied.suffix != ".json" or supplied.is_symlink() or supplied.is_junction()
-            or not supplied.is_file()):
-        raise ValueError("An external grant JSON file is required.")
-    path = external_path(supplied)
-    if os.name != "nt" and (path.stat().st_uid != os.getuid() or path.stat().st_mode & 0o077):
-        raise ValueError("The grant must be owner-only.")
-    with path.open("rb") as source:
-        raw = source.read(MAX_GRANT_BYTES + 1)
-    if len(raw) > MAX_GRANT_BYTES:
-        raise ValueError("The grant exceeds the supported size.")
-    grant = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_object)
-    if (not isinstance(grant, dict)
-            or set(grant) != {"schema_version", "recipient", "purpose", "approved_until", "accounts"}
-            or type(grant["schema_version"]) is not int or grant["schema_version"] != 1
-            or grant["recipient"] != recipient or grant["purpose"] != "portfolio_education"
-            or not isinstance(grant["approved_until"], str)
-            or not isinstance(grant["accounts"], dict)):
-        raise ValueError("Invalid processed-data grant.")
-    expires = date.fromisoformat(grant["approved_until"])
-    if expires.isoformat() != grant["approved_until"] or expires < today:
-        raise ValueError("The grant has expired or has an invalid date.")
+    granted_accounts, expires = read_grant(grant_path, recipient)
+    if expires < today:
+        raise ValueError("The grant has expired.")
     if accounts is None:
         if select_by_name:
             accounts = tuple(
-                account for account, allowed in grant["accounts"].items()
+                account for account, allowed in granted_accounts.items()
                 if isinstance(allowed, list) and all(isinstance(section, str) for section in allowed)
                 and sections <= set(allowed) <= SECTIONS
             )
-        elif len(grant["accounts"]) != 1:
+        elif len(granted_accounts) != 1:
             raise ValueError("Select an approved account or use a grant for exactly one account.")
         else:
-            accounts = tuple(grant["accounts"])
+            accounts = tuple(granted_accounts)
     if not accounts:
         raise ValueError("No accounts grant all requested fields.")
     for account in accounts:
-        allowed = grant["accounts"].get(account)
+        allowed = granted_accounts.get(account)
         if (not ACCOUNT_ID.fullmatch(account) or not isinstance(allowed, list)
                 or not all(isinstance(section, str) for section in allowed)
                 or not sections <= set(allowed) <= SECTIONS):
@@ -639,7 +612,7 @@ def main():
     try:
         sections = set(args.section)
         database = private_database_path(args.data_dir)
-        grant = args.grant if args.grant is not None else database.with_name(f"grant-{args.recipient}.json")
+        grant = args.grant if args.grant is not None else default_grant_path(database, args.recipient)
         accounts = authorize(grant, args.recipient, args.account, sections, datetime.now(UTC).date(),
                              select_by_name=args.portfolio is not None)
         store = LiveStore(database)
