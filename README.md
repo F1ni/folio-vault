@@ -12,12 +12,12 @@ Copy this into a coding agent that can run commands on your computer:
 
 1. Install [Python 3.12 or later](https://www.python.org/downloads/).
 2. Clone this repository or use **Code → Download ZIP** on GitHub and extract it.
-3. On Windows, double-click **Start Tracker.cmd**. On macOS or Linux, open a terminal in the extracted folder and run `python3 start.py`. On Linux, install your distribution's Python `venv` package if needed.
+3. Open a terminal in the project folder. Run `python start.py` on Windows or `python3 start.py` on macOS or Linux. On Linux, install your distribution's Python `venv` package if needed.
 4. The first run downloads dependencies into a project virtual environment. The launcher opens [Account settings](http://127.0.0.1:8765/settings) after the dashboard starts. Keep the terminal open while using it.
 
 This release was tested on Windows with Python 3.12 and 3.14. Linux and macOS have not yet been tested.
 
-To try fictional data first, double-click **Start Demo.cmd** or run `python3 start.py --demo`. Demo data is isolated from your own portfolios and needs no credentials. Use `--port 8766` if the default port is busy. Use `--no-browser` to open the loopback URL yourself.
+To try fictional data first, add `--demo` to the launch command. Demo data is isolated from your own portfolios and needs no credentials. Use `--port 8766` if the default port is busy. Use `--no-browser` to open the loopback URL yourself.
 
 ## Connect Trading 212
 
